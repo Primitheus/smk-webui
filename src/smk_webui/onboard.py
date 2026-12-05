@@ -8,6 +8,7 @@ LENGTHS=490
 SEQUENCES=494
 PALETTE=['#000000','#ffffff','#ff0000','#ff4000','#ffa000','#ffff00','#80ff00','#00ff00',
          '#00ff80','#00ffff','#0080ff','#0000ff','#8000ff','#ff00ff','#ff0080','#ff80c0']
+KEY_MODES=('Normal','Numpad','Deck')
 EFFECTS=['Radial wave','Rainbow wave','Vertical wave','White','Off','Breathing','Colour cycle','Reactive typing','Ripple','Scanner']
 
 def decode(data):
@@ -64,7 +65,7 @@ class Control:
         if raw[:4]!=b'\x0cSMK' or raw[4]!=2:raise ValueError('Unsupported firmware control protocol')
         self.size=EXTENDED_SIZE if raw[5]>=2 else SIZE
         self.capabilities=dict(custom_palette=raw[5]>=2,version=f'{raw[4]}.{raw[5]}',layout='UK ISO' if raw[7]==1 else 'ANSI',
-                               flags=raw[6],colour_modes=5,macros=4,macro_steps=8)
+                               flags=raw[6],colour_modes=5,macros=4,macro_steps=8,key_modes=raw[5]>=4)
 
     def command(self,command,offset=0,data=b''):
         self.sequence=(self.sequence+1)&15;tag=(self.sequence<<4)|command
@@ -123,6 +124,6 @@ def fn_description(code):
            0xb1:'Mail',0xb2:'Calculator',0xb3:'File Explorer',0xb5:'Browser home',0xfffe:'Direct (WebUI)'}
     custom=['Next lighting effect','Windows key lock','Brightness up','Brightness down','Speed up','Speed down',
             'Colour forward','Colour back','Reset lighting','Radial wave','Rainbow wave','Vertical wave','White','Off',
-            'CM1','CM2','CM3','CM4','CM5']
+            'CM1','CM2','CM3','CM4','CM5','Lighting on / off','Numpad mode','Deck mode']
     names.update({0x7e40+i:name for i,name in enumerate(custom)})
     return names.get(code,f'Keycode 0x{code:04X}')

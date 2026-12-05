@@ -2,7 +2,13 @@
 
 Local lighting controls for SMK keyboards. A small Windows background app serves a browser interface and sends effects directly to the keyboard. OpenRGB is not required.
 
-Currently supports **CIY X77 UK ISO (88 keys)** running the custom **SMK X77 Fast v1** firmware. Other SMK keyboards and stock firmware are not supported yet.
+> **Requires Primitheus's custom SMK firmware.** SMK WebUI only supports the **CIY X77** (UK ISO, 88 keys; ANSI firmware also builds) running the custom **SMK X77 Fast v1** firmware from [github.com/Primitheus/smk](https://github.com/Primitheus/smk). Stock firmware, upstream SMK and other keyboards are not supported yet. To build and flash the firmware, follow the [X77 setup guide](https://github.com/Primitheus/smk/blob/x77-lighting/docs/x77-setup.md).
+
+### Quick setup
+
+1. Build and flash the firmware with the [setup guide](https://github.com/Primitheus/smk/blob/x77-lighting/docs/x77-setup.md). Back up the stock firmware first.
+2. Get SMK WebUI. Either run it from source (`git clone https://github.com/Primitheus/smk-webui`, then see [Development](#development)) or build the portable package with `python scripts/build.py` and run **SMK WebUI.exe**.
+3. Open `http://127.0.0.1:8765` (the tray icon reopens it). The sidebar shows the detected firmware version. Numpad and Deck need firmware 2.4.
 
 - Static colours, breathing, colour cycle, horizontal and vertical waves.
 - Reactive typing and ripples with separate foreground and background colours.
@@ -11,6 +17,7 @@ Currently supports **CIY X77 UK ISO (88 keys)** running the custom **SMK X77 Fas
 - Tray controls and automatic reconnection. Closing the browser keeps lighting running.
 - Firmware identification and separate PC/onboard lighting controls.
 - With firmware 2.0: five stored colour modes, key/shortcut assignments and four eight-step macros that run without the app.
+- With firmware 2.4: Numpad and Deck modes for the navigation cluster, with programmable deck buttons that open apps, files, folders or links.
 
 ## Keyboard settings
 
@@ -19,6 +26,18 @@ Open **Keyboard** to load the stored configuration automatically, then edit assi
 On the keyboard, Fn+1–5 selects CM1–CM5. Hold the combination for about one second to edit, tap keys to cycle colours, then press the same Fn+number to save. Fn+F9 cycles animations; Fn+−/Fn+= decreases/increases speed. Fn is reserved so the controls remain accessible.
 
 These keyboard features require firmware 2.0; PC lighting continues to work with the earlier Fast v1 firmware. Updating firmware can erase onboard settings unless the flashing procedure preserves the configuration sectors.
+
+## Deck and Numpad
+
+The **Deck** tab switches the navigation cluster (PrtSc–PgDn) between three modes. You can also switch on the keyboard with Fn+PrtSc and Fn+ScrLk.
+
+- **Normal:** the keys do what is printed on them.
+- **Numpad:** keypad 7 8 9 / 4 5 6 / 1 2 3, with right Ctrl as 0. The keyboard turns Num Lock on by itself. The keys glow blue.
+- **Deck:** the nine keys glow orange and send F13–F21. SMK WebUI reserves those keys and opens what you assign to each one:
+  - **Open:** a program, shortcut (`.lnk`), file or folder, with optional arguments. Environment variables such as `%APPDATA%` work.
+  - **Open link:** a web or app link, such as `https://…`, `steam://open/main` or `discord://`.
+
+Save the deck, then use **Test** to try a button without the keyboard. Deck buttons only work while SMK WebUI is running (closing the browser is fine; quitting from the tray is not). Actions run as your Windows user, so only add programs you trust. If another app already holds one of F13–F21, the Deck tab shows which keys are unavailable. The button layout is saved in `data/deck.json`.
 
 ## Run
 
@@ -74,7 +93,7 @@ Reset supports one assignment, one CM, all CMs, assignments, individual macros, 
 
 Remaps and finite macros run on the keyboard and emit normal USB HID reports. The app does not inject into other processes, access game memory, install an input driver, or generate synthetic Windows keystrokes. Reactive PC effects poll transient key state only while active; input events are not logged or sent over the network.
 
-This architecture is not an anti-cheat certification or a guarantee against bans. Game rules can prohibit automated inputs even when a physical keyboard produces them. Use macros only where permitted. System-audio lighting uses Windows WASAPI loopback capture. Screen-colour lighting uses Windows desktop graphics capture without game hooks or process injection.
+Deck buttons use Windows hotkey registration for F13–F21 only, and open their targets through the Windows shell, the same way Explorer does. They do not inject keystrokes. This architecture is not an anti-cheat certification or a guarantee against bans. Game rules can prohibit automated inputs even when a physical keyboard produces them. Use macros only where permitted. System-audio lighting uses Windows WASAPI loopback capture. Screen-colour lighting uses Windows desktop graphics capture without game hooks or process injection.
 
 ### Studio and appearance
 
@@ -139,3 +158,7 @@ Before changing personal presets, the app stores a recovery library in `data/pre
 ## Release Package
 
 The build creates a versioned Windows x64 ZIP and `dist/SHA256SUMS`. Extract it to use the portable app, or run **Install.cmd** for a per-user installation. No separate Python installation is needed. An upgrade preserves the existing Start With Windows preference. Quit the app before replacing files manually.
+
+## Support
+
+SMK WebUI and the X77 firmware are made by Primitheus. If they're useful to you, you can support development on [Ko-fi](https://ko-fi.com/primitheus).

@@ -51,13 +51,14 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/api/library':return self.respond(200,self.server.app.export_library())
             if path=='/api/live':return self.respond(200,self.server.app.live())
             if path=='/api/logs':return self.respond(200,self.server.app.diagnostics())
+            if path=='/api/deck':return self.respond(200,self.server.app.deck.snapshot())
             if path.startswith('/api/presets/'):
                 identifier=path.rsplit('/',1)[-1]
                 with self.server.app.lock:
                     item=next((p for p in self.server.app.presets+self.server.app.library() if p['id']==identifier),None)
                 if item:return self.respond(200,{'format':'smk-webui-preset','version':1,'name':item['name'],'settings':item['settings']})
             return self.respond(404,{'error':'Not found'})
-        assets={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/studio.js':'studio.js','/screen.js':'screen.js','/controls.js':'controls.js','/style.css':'style.css','/icon.svg':'icon.svg','/icon.ico':'icon.ico','/logo.png':'logo.png'}
+        assets={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/studio.js':'studio.js','/screen.js':'screen.js','/deck.js':'deck.js','/controls.js':'controls.js','/style.css':'style.css','/icon.svg':'icon.svg','/icon.ico':'icon.ico','/logo.png':'logo.png'}
         if path not in assets:return self.respond(404,{'error':'Not found'})
         file=WEB/assets[path]
         self.respond(200,file.read_bytes(),mimetypes.guess_type(file.name)[0] or 'application/octet-stream')
@@ -78,6 +79,8 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/api/settings/restore':return self.respond(200,self.server.app.restore(data))
             if path=='/api/solo':return self.respond(200,self.server.app.solo(data))
             if path=='/api/workspace':return self.respond(200,self.server.app.save_workspace(data))
+            if path=='/api/deck':return self.respond(200,self.server.app.deck.save(data))
+            if path=='/api/deck/test':return self.respond(200,{'opened':self.server.app.deck.trigger(data.get('index'))})
             if path.startswith('/api/device/'):
                 return self.respond(200,self.server.app.device_request(path.rsplit('/',1)[-1],data))
             if path.startswith('/api/presets/'):

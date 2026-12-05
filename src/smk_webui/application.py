@@ -16,6 +16,7 @@ from .pacing import FrameTimer, FrameTiming
 from .devices import ciy_x77
 from .diagnostics import Diagnostics
 from . import onboard, studio
+from .deck import Deck
 from . import __version__
 from .audio import AudioCapture
 from .screen import ScreenCapture,signature
@@ -38,6 +39,7 @@ class Application:
         self.status='Preview mode' if demo else 'Looking for keyboard'
         self.connected=False;self.fps=0;self.preview=[(0,0,0)]*108
         self.presets=[];self.worker=None;self.audio=AudioCapture(self.state,self.stop,self.log.logger);self.screen=ScreenCapture(self.state,self.stop,self.log.logger);self.notice=self.state.settings_notice
+        self.deck=Deck(self.data_dir,self.log.logger)
         self.capabilities=None;self.onboard_status={};self.jobs=queue.Queue();self.claim_requested=True;self.last_direct_mode=self.state.mode if self.state.mode!=3 else 0
         path=self.data_dir/'presets.json'
         if path.exists():
@@ -230,13 +232,14 @@ class Application:
             return dict(version=__version__,settings=self.snapshot(),effects=list(MODES),device=dict(id=ciy_x77.ID,name=ciy_x77.NAME,firmware=ciy_x77.FIRMWARE,keys=ciy_x77.KEYS),
                         status=self.status,connected=self.connected,fps=round(self.fps,1),demo=self.demo,notice=self.notice,
                         capabilities=self.capabilities,onboard=self.onboard_status,
-                        presets=json.loads(json.dumps(self.presets)),library=self.library(),studio_types=studio.TYPES,workspace=json.loads(json.dumps(self.workspace)))
+                        presets=json.loads(json.dumps(self.presets)),library=self.library(),studio_types=studio.TYPES,workspace=json.loads(json.dumps(self.workspace)),
+                        deck=self.deck.snapshot())
 
     def live(self):
         with self.lock:return dict(pixels=self.preview,status=self.status,connected=self.connected,fps=round(self.fps,1),mode=self.state.mode,onboard=self.onboard_status,capabilities=self.capabilities,audio=self.state.audio_status,screen=self.state.screen_status)
 
     def device_request(self,action,data):
-        if action not in ('read','write','effect','preset'):raise ValueError('Unknown device command')
+        if action not in ('read','write','effect','preset','key-mode'):raise ValueError('Unknown device command')
         if not isinstance(data,dict):raise ValueError('Expected device settings object')
         if not self.connected or not self.capabilities:raise ValueError('These controls need SMK firmware 2.0 and a connected keyboard')
         future=Future();self.jobs.put((future,action,data))
@@ -247,6 +250,13 @@ class Application:
     def device_job(self,transport,action,data):
         control=transport.control
         if not control:raise ValueError('Firmware does not support device configuration')
+        if action=='key-mode':
+            if not control.capabilities.get('key_modes'):raise ValueError('Numpad and deck modes need SMK X77 firmware 2.4')
+            mode=onboard.integer(data.get('mode'),0,2)
+            control.command(13,data=bytes((mode,)))
+            self.onboard_status=dict(self.onboard_status,key_mode=mode)
+            self.log.logger.info('Navigation cluster mode: %s',onboard.KEY_MODES[mode])
+            return {'ok':True,'key_mode':mode}
         if action in ('effect','preset'):
             index=onboard.integer(data.get('index'),0,9 if action=='effect' else 4)
             self.patch({'mode':3});control.command(7 if action=='effect' else 8,data=bytes((index,)))
@@ -278,7 +288,7 @@ class Application:
     def start(self):
         self.worker=threading.Thread(target=self.run,name='lighting',daemon=True);self.worker.start()
         if not self.demo:
-            self.audio.start();self.screen.start()
+            self.audio.start();self.screen.start();self.deck.start()
             threading.Thread(target=self.run_keys,name='reactive-input',daemon=True).start()
 
     def run_keys(self):
@@ -329,7 +339,7 @@ class Application:
                                     raise
                             if began>=poll:
                                 poll=began+1;status=transport.control.command(6)
-                                self.onboard_status=dict(saving=bool(status[0]),editing=bool(status[1]&128),effect=status[1]&15,save_failed=bool(status[2]&1),windows_locked=bool(status[2]&8))
+                                self.onboard_status=dict(saving=bool(status[0]),editing=bool(status[1]&128),effect=status[1]&15,save_failed=bool(status[2]&1),windows_locked=bool(status[2]&8),key_mode=(status[2]>>4)&3)
                                 if status[2]&4:self.patch({'mode':self.last_direct_mode})
                                 elif status[2]&2 and self.state.mode!=3:self.patch({'mode':3})
                         except OSError as exc:
@@ -386,6 +396,6 @@ class Application:
     def close(self):
         self.stop.set()
         if self.worker:self.worker.join(timeout=35)
-        self.audio.join();self.screen.join()
+        self.audio.join();self.screen.join();self.deck.close()
         self.state.save_settings(force=True)
         self.log.finish()
